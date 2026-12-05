@@ -72,9 +72,9 @@ jobs:
       - name: Build, pack & smoke test
         shell: pwsh
         run: |
-          $flags = @('-Version', '${{ steps.vars.outputs.version }}', '-RunConformance', '-SoftFail')
-          if ('${{ inputs.skip_examples }}' -eq 'true') { $flags += '-SkipExamples' }
-          if ('${{ inputs.skip_tests }}' -eq 'true') { $flags += '-SkipTests' }
+          $flags = @{ Version = '${{ steps.vars.outputs.version }}'; RunConformance = $true; SoftFail = $true }
+          if ('${{ inputs.skip_examples }}' -eq 'true') { $flags.SkipExamples = $true }
+          if ('${{ inputs.skip_tests }}' -eq 'true') { $flags.SkipTests = $true }
           ./scripts/ci-smoke.ps1 @flags
 
       - name: Collect release assets & SHA-256 checksums
