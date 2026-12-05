@@ -1,0 +1,93 @@
+name: Production Release Drafter
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_tag:
+        description: 'Release Tag (defaults to v<Version in Native2WebForms.csproj>, e.g. v0.1.0)'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark draft as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  create-draft-release:
+    name: Build NuGet package & create draft release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Determine Version, Tag & Release Notes
+        id: vars
+        shell: pwsh
+        run: |
+          $defaultVer = [regex]::Match((Get-Content Native2WebForms.csproj -Raw), '<Version>([^<]+)</Version>').Groups[1].Value
+          $inputTag = '${{ github.event.inputs.version_tag }}'
+          if ($inputTag) { $tag = $inputTag; $ver = $inputTag.TrimStart('v') } else { $ver = $defaultVer; $tag = "v$ver" }
+          if (-not $ver) { throw 'No version: <Version> not found in Native2WebForms.csproj and no version_tag was given.' }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "title=Native2WebForms $tag" >> $env:GITHUB_OUTPUT
+
+          $repo = '${{ github.repository }}'
+          $prev = git describe --tags --abbrev=0 2>$null
+          $commits = ''
+          $changelog = ''
+          if ($prev) {
+            $commits = (git log "$prev..HEAD" --pretty=format:"* [%s](https://github.com/$repo/commit/%H)") -join "`n"
+            $changelog = "https://github.com/$repo/compare/$prev...$tag"
+          }
+          if (-not $commits) {
+            $commits = (git log -n 10 --pretty=format:"* [%s](https://github.com/$repo/commit/%H)") -join "`n"
+            $changelog = "https://github.com/$repo/commits/$tag"
+          }
+          "$commits`n`n**Full Changelog**: $changelog" | Set-Content release_body.md -Encoding utf8
+
+      # Same checks as every pull request, with the release version stamped into the package.
+      - name: Build, pack & smoke test
+        shell: pwsh
+        run: ./scripts/ci-smoke.ps1 -Version '${{ steps.vars.outputs.version }}' -RunConformance -SoftFail
+
+      - name: Collect release assets & SHA-256 checksums
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release_assets | Out-Null
+          Copy-Item ".temp/nupkg/Native2WebForms.${{ steps.vars.outputs.version }}.nupkg" release_assets/
+          Push-Location release_assets
+          Get-ChildItem -File | Where-Object { $_.Name -ne 'SHA256SUMS.txt' } | ForEach-Object {
+            "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+          } | Set-Content SHA256SUMS.txt -Encoding ascii
+          Get-Content SHA256SUMS.txt
+          Pop-Location
+
+      - name: Upload Release Bundle Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Native2WebForms-${{ steps.vars.outputs.tag }}-release
+          path: release_assets/*
+          retention-days: 90
+
+      - name: Create Production Draft Release on GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.vars.outputs.tag }}
+          name: ${{ steps.vars.outputs.title }}
+          draft: true
+          prerelease: ${{ inputs.prerelease }}
+          files: release_assets/*
+          body_path: release_body.md

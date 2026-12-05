@@ -1,0 +1,15 @@
+# Build outputs, centralized artifacts and downloaded dependencies
+.temp/
+bin/
+obj/
+
+# Caches & logs
+*.log
+*.user
+*.suo
+
+# OS & editor junk
+.vs/
+.vscode/
+.DS_Store
+Thumbs.db

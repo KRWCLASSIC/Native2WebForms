@@ -1,0 +1,32 @@
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Application>
+
+    <!--
+      DataGridView builds its cells, columns, rows and editing controls with Activator.CreateInstance(type),
+      e.g. the row header cell on first mouse-over. They need their constructors kept.
+      Included by default in the Full profile; in Lean set <Native2WebFormsDataGridView>true</Native2WebFormsDataGridView>
+      if the app uses DataGridView (it adds several MB because the cell/column types pull in much of the grid).
+    -->
+    <Assembly Name="System.Windows.Forms">
+      <Type Name="System.Windows.Forms.DataGridViewRow" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewTextBoxCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewCheckBoxCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewComboBoxCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewButtonCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewLinkCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewImageCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewColumnHeaderCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewRowHeaderCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewTopLeftHeaderCell" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewTextBoxColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewCheckBoxColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewComboBoxColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewButtonColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewLinkColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewImageColumn" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewTextBoxEditingControl" Dynamic="Required All" />
+      <Type Name="System.Windows.Forms.DataGridViewComboBoxEditingControl" Dynamic="Required All" />
+    </Assembly>
+
+  </Application>
+</Directives>

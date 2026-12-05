@@ -1,0 +1,46 @@
+name: Build & Test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build, pack & test (win-x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      # Publishes Hello, Playground and Conformance with NativeAOT (each must be ONE exe), packs the NuGet package and
+      # builds a blank app that references only that package. The Conformance suite is a warning for now: it has never
+      # run on a GitHub runner, so a runner quirk should not block pull requests. Make it strict by removing -SoftFail.
+      - name: Build, pack & smoke test
+        shell: pwsh
+        run: ./scripts/ci-smoke.ps1 -RunConformance -SoftFail
+
+      - name: Upload NuGet package
+        uses: actions/upload-artifact@v4
+        with:
+          name: Native2WebForms-nupkg
+          path: .temp/nupkg/*.nupkg
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Conformance results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Conformance-results
+          path: .temp/conformance.txt
+          retention-days: 14
+          if-no-files-found: ignore

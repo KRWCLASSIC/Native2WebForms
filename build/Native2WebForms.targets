@@ -1,0 +1,109 @@
+<Project>
+
+  <!--
+    Evaluated after the project body, so RuntimeIdentifier / PublishAot are final here.
+
+    NativeAOT publish : bind the loader P/Invokes statically and link WebView2LoaderStatic.lib into the exe.
+                        The published folder never contains WebView2Loader.dll.
+    Normal build / F5 : WebView2Loader.dll is copied next to the exe in the build output (Native2WebFormsCopyLoader=false to skip).
+    Both get the loader from the pinned Microsoft.Web.WebView2 package, downloaded once into Native2WebFormsDepsDir.
+  -->
+
+  <PropertyGroup Condition="'$(_Native2WebFormsTargetsLoaded)' != 'true'">
+    <_Native2WebFormsTargetsLoaded>true</_Native2WebFormsTargetsLoaded>
+
+    <Native2WebFormsRoot Condition="'$(Native2WebFormsRoot)' == ''">$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))'))</Native2WebFormsRoot>
+
+    <_N2WRid>$(RuntimeIdentifier)</_N2WRid>
+    <_N2WRid Condition="'$(_N2WRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</_N2WRid>
+    <_N2WArch Condition="$(_N2WRid.EndsWith('-x64'))">x64</_N2WArch>
+    <_N2WArch Condition="$(_N2WRid.EndsWith('-x86'))">x86</_N2WArch>
+    <_N2WArch Condition="$(_N2WRid.EndsWith('-arm64'))">arm64</_N2WArch>
+    <_N2WPkgDir>$(Native2WebFormsDepsDir)webview2\$(Native2WebFormsWebView2Version)\</_N2WPkgDir>
+    <_N2WNativeDir>$(_N2WPkgDir)build\native\$(_N2WArch)\</_N2WNativeDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.rd.xml" />
+    <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.settings.rd.xml" Condition="'$(Native2WebFormsSettings)' == 'true'" />
+    <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.designer.rd.xml" Condition="'$(Native2WebFormsDesignerSupport)' == 'true'" />
+    <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.datagrid.rd.xml" Condition="'$(Native2WebFormsDataGridView)' == 'true'" />
+    <!-- Keep the app's own types reflectable: data binding, ApplicationSettingsBase, TypeDescriptor and PropertyGrid
+         all read your types' properties by reflection. -->
+    <TrimmerRootAssembly Include="$(AssemblyName)" Condition="'$(Native2WebFormsRootApp)' != 'false'" />
+    <!-- Compiled .resx files (designer forms with images, PrintPreviewDialog, ...) name their reader type in this assembly. -->
+    <TrimmerRootAssembly Include="System.Resources.Extensions" Condition="'$(CustomResourceTypesSupport)' == 'true'" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_N2WArch)' != ''">
+    <DirectPInvoke Include="WebView2Loader" />
+    <NativeLibrary Include="$(_N2WNativeDir)WebView2LoaderStatic.lib" />
+    <!-- system import libs the static loader depends on -->
+    <LinkerArg Include="advapi32.lib" />
+    <LinkerArg Include="ole32.lib" />
+    <LinkerArg Include="shell32.lib" />
+    <LinkerArg Include="user32.lib" />
+    <LinkerArg Include="version.lib" />
+    <LinkerArg Include="shlwapi.lib" />
+  </ItemGroup>
+
+  <!-- Downloads + verifies + unpacks the pinned Microsoft.Web.WebView2 package once. Fails the build on any problem. -->
+  <Target Name="Native2WebFormsFetchLoader" Condition="'$(_N2WArch)' != '' And !Exists('$(_N2WNativeDir)WebView2LoaderStatic.lib')">
+    <PropertyGroup>
+      <_N2WDownloads>$(Native2WebFormsDepsDir)downloads\</_N2WDownloads>
+      <_N2WNupkgName>microsoft.web.webview2.$(Native2WebFormsWebView2Version).nupkg</_N2WNupkgName>
+      <_N2WNupkg>$(_N2WDownloads)$(_N2WNupkgName)</_N2WNupkg>
+    </PropertyGroup>
+    <Message Importance="high" Text="Native2WebForms: fetching Microsoft.Web.WebView2 $(Native2WebFormsWebView2Version) (WebView2 loader) into $(_N2WPkgDir)" />
+    <DownloadFile SourceUrl="https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$(Native2WebFormsWebView2Version)/$(_N2WNupkgName)"
+                  DestinationFolder="$(_N2WDownloads)" DestinationFileName="$(_N2WNupkgName)" SkipUnchangedFiles="false" Retries="3" />
+    <GetFileHash Files="$(_N2WNupkg)" Algorithm="SHA512" HashEncoding="base64">
+      <Output TaskParameter="Items" ItemName="_N2WHashItem" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_N2WActualHash>@(_N2WHashItem->'%(FileHash)')</_N2WActualHash>
+    </PropertyGroup>
+    <Delete Files="$(_N2WNupkg)" Condition="'$(_N2WActualHash)' != '$(Native2WebFormsWebView2Sha512)'" />
+    <Error Condition="'$(_N2WActualHash)' != '$(Native2WebFormsWebView2Sha512)'"
+           Text="Native2WebForms: the downloaded Microsoft.Web.WebView2 $(Native2WebFormsWebView2Version) package has SHA-512 $(_N2WActualHash), expected $(Native2WebFormsWebView2Sha512). The file was deleted; nothing was used." />
+    <Unzip SourceFiles="$(_N2WNupkg)" DestinationFolder="$(_N2WPkgDir)" OverwriteReadOnlyFiles="true" />
+  </Target>
+
+  <!-- Turns the Native2WebFormsUserData property into a module initializer in the consuming assembly. No reflection. -->
+  <Target Name="Native2WebFormsGenerateConfig" BeforeTargets="CoreCompile" DependsOnTargets="Native2WebFormsValidate">
+    <PropertyGroup>
+      <_N2WConfigFile>$(IntermediateOutputPath)Native2WebForms.Config.g.cs</_N2WConfigFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_N2WConfigLine Include="// &lt;auto-generated/&gt; from the Native2WebFormsUserData MSBuild property" />
+      <_N2WConfigLine Include="internal static class Native2WebFormsGeneratedConfig" />
+      <_N2WConfigLine Include="{" />
+      <_N2WConfigLine Include="    [global::System.Runtime.CompilerServices.ModuleInitializer]" />
+      <_N2WConfigLine Include="    internal static void Init() =&gt; global::Native2WebForms.Native2WebFormsConfig.UserData = global::Native2WebForms.UserDataLocation.$(Native2WebFormsUserData)%3B" />
+      <_N2WConfigLine Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_N2WConfigFile)" Lines="@(_N2WConfigLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_N2WConfigFile)" />
+      <FileWrites Include="$(_N2WConfigFile)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="Native2WebFormsValidate" BeforeTargets="CoreCompile" DependsOnTargets="Native2WebFormsFetchLoader">
+    <Error Condition="'$(Native2WebFormsUserData)' != 'LocalAppData' And '$(Native2WebFormsUserData)' != 'BesideExe' And '$(Native2WebFormsUserData)' != 'Temp'"
+           Text="Native2WebForms: Native2WebFormsUserData must be LocalAppData, BesideExe or Temp (got '$(Native2WebFormsUserData)')." />
+    <Error Condition="'$(_N2WArch)' == ''"
+           Text="Native2WebForms: cannot map RuntimeIdentifier '$(_N2WRid)' to x64/x86/arm64. Set a win-x64, win-x86 or win-arm64 RuntimeIdentifier." />
+    <Error Condition="!Exists('$(_N2WNativeDir)WebView2LoaderStatic.lib')"
+           Text="Native2WebForms: $(_N2WNativeDir)WebView2LoaderStatic.lib is missing after fetching Microsoft.Web.WebView2 $(Native2WebFormsWebView2Version) (package has no build\native\$(_N2WArch))." />
+  </Target>
+
+  <!-- JIT / F5 builds: the loader cannot be linked in, so put the DLL next to the exe. Only the build output, never a publish folder. -->
+  <Target Name="Native2WebFormsCopyLoader"
+          AfterTargets="CopyFilesToOutputDirectory"
+          DependsOnTargets="Native2WebFormsFetchLoader"
+          Condition="'$(Native2WebFormsCopyLoader)' != 'false' And '$(_N2WArch)' != '' And '$(OutDir)' != ''">
+    <Copy SourceFiles="$(_N2WNativeDir)WebView2Loader.dll" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+
+</Project>

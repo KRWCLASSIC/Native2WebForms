@@ -1,0 +1,72 @@
+<Project>
+
+  <!--
+    Imported early (props phase). Replaces the usual `UseWindowsForms` + WebView2 package + AOT boilerplate.
+    Every value here only applies when the project did not already set it.
+  -->
+
+  <PropertyGroup>
+    <Native2WebFormsRoot>$([MSBuild]::EnsureTrailingSlash('$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))'))</Native2WebFormsRoot>
+
+    <!--
+      Where WebView2 keeps its profile when the app passes no folder. One of:
+        LocalAppData (default)  %LOCALAPPDATA%\&lt;exe name&gt;\WebView2   exe folder stays clean
+        BesideExe               &lt;exe&gt;.WebView2 next to the exe          fully portable
+        Temp                    fresh folder in %TEMP%, removed on exit    nothing persists
+    -->
+    <Native2WebFormsUserData Condition="'$(Native2WebFormsUserData)' == ''">LocalAppData</Native2WebFormsUserData>
+
+    <!--
+      The WebView2 loader (a small Microsoft library that finds the installed WebView2 Runtime) is not stored in this repo.
+      The first build downloads the pinned Microsoft.Web.WebView2 NuGet package into Native2WebFormsDepsDir, checks its
+      SHA-512 and unpacks it there; later builds reuse it. Needs internet only for that first build.
+    -->
+    <Native2WebFormsWebView2Version Condition="'$(Native2WebFormsWebView2Version)' == ''">1.0.3719.77</Native2WebFormsWebView2Version>
+    <Native2WebFormsWebView2Sha512 Condition="'$(Native2WebFormsWebView2Sha512)' == ''">Cpq7EGgijiCN0lg1RlTZuZcRkzyo/USU9cEJMSPh6FG4PLjmTEpJ5NKuJqQ06ONnVVARCcTLf31IjjhFJUrApw==</Native2WebFormsWebView2Sha512>
+    <Native2WebFormsDepsDir Condition="'$(Native2WebFormsDepsDir)' == ''">$([System.IO.Path]::GetTempPath())Native2WebForms\deps\</Native2WebFormsDepsDir>
+    <!-- Normal (JIT / F5) builds cannot link the loader in, so they get WebView2Loader.dll next to the exe. Publishes never do. -->
+    <Native2WebFormsCopyLoader Condition="'$(Native2WebFormsCopyLoader)' == ''">true</Native2WebFormsCopyLoader>
+
+    <UseWindowsForms Condition="'$(UseWindowsForms)' == ''">true</UseWindowsForms>
+    <!-- Re-scale when the window moves between monitors with different scaling (WinForms default is System, which blurs). -->
+    <ApplicationHighDpiMode Condition="'$(ApplicationHighDpiMode)' == ''">PerMonitorV2</ApplicationHighDpiMode>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+    <!-- Portable output: no .pdb files next to the published exe. -->
+    <CopyOutputSymbolsToPublishDirectory Condition="'$(CopyOutputSymbolsToPublishDirectory)' == ''">false</CopyOutputSymbolsToPublishDirectory>
+
+    <!-- WinForms is not officially trim/AOT safe; this acknowledges it so the SDK does not stop the publish. -->
+    <_SuppressWinFormsTrimError>true</_SuppressWinFormsTrimError>
+
+    <!--
+      Native2WebFormsProfile picks how much WinForms compatibility is compiled in:
+        Full (default)  everything verified by the Conformance suite: data binding, designer-generated forms, resx
+                        resources, MDI, user settings, PrintPreviewDialog. A tiny app grows by roughly 15 MB.
+        Lean            only the core: plain controls, dialogs, clipboard, drag-drop, WebView2. Smallest exe.
+      Each feature below can still be switched individually, whichever profile is chosen.
+    -->
+    <Native2WebFormsProfile Condition="'$(Native2WebFormsProfile)' == ''">Full</Native2WebFormsProfile>
+    <_N2WFull Condition="'$(Native2WebFormsProfile)' == 'Full'">true</_N2WFull>
+    <_N2WFull Condition="'$(_N2WFull)' == ''">false</_N2WFull>
+
+    <!-- For trimmed/AOT apps the WinForms SDK switches these features OFF by default. -->
+    <_WinFormsBindingSupport Condition="'$(_WinFormsBindingSupport)' == ''">$(_N2WFull)</_WinFormsBindingSupport>
+    <_MdiWindowDialogSupport Condition="'$(_MdiWindowDialogSupport)' == ''">$(_N2WFull)</_MdiWindowDialogSupport>
+    <_WinFormsImageIndexConverterSupport Condition="'$(_WinFormsImageIndexConverterSupport)' == ''">$(_N2WFull)</_WinFormsImageIndexConverterSupport>
+    <!-- PrintPreviewDialog and designer-generated forms load their resources through ResourceManager with custom types. -->
+    <CustomResourceTypesSupport Condition="'$(CustomResourceTypesSupport)' == ''">$(_N2WFull)</CustomResourceTypesSupport>
+    <!-- Reflection metadata for designer resources / user settings (see the *.rd.xml files). -->
+    <Native2WebFormsDesignerSupport Condition="'$(Native2WebFormsDesignerSupport)' == ''">$(_N2WFull)</Native2WebFormsDesignerSupport>
+    <Native2WebFormsSettings Condition="'$(Native2WebFormsSettings)' == ''">$(_N2WFull)</Native2WebFormsSettings>
+    <Native2WebFormsDataGridView Condition="'$(Native2WebFormsDataGridView)' == ''">$(_N2WFull)</Native2WebFormsDataGridView>
+    <!-- The WinForms designer/resx binary formatter path is not usable under AOT. -->
+    <EnableUnsafeBinaryFormatterSerialization Condition="'$(EnableUnsafeBinaryFormatterSerialization)' == ''">false</EnableUnsafeBinaryFormatterSerialization>
+  </PropertyGroup>
+
+  <!-- Register the targets file for the very end of the build graph, so a single Import line is enough.
+       Skipped when this file comes from the NuGet package: NuGet imports the package's .targets itself. -->
+  <PropertyGroup Condition="'$(_Native2WebFormsTargetsRegistered)' != 'true' And ('$(NuGetPackageRoot)' == '' Or !$([System.String]::Copy('$(MSBuildThisFileDirectory)').StartsWith('$(NuGetPackageRoot)', System.StringComparison.OrdinalIgnoreCase)))">
+    <_Native2WebFormsTargetsRegistered>true</_Native2WebFormsTargetsRegistered>
+    <CustomAfterMicrosoftCommonTargets>$(CustomAfterMicrosoftCommonTargets);$(MSBuildThisFileDirectory)Native2WebForms.targets</CustomAfterMicrosoftCommonTargets>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,12 @@
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Application>
+
+    <!--
+      ApplicationSettingsBase / Properties.Settings / ConfigurationManager instantiate their section handlers and
+      hosts by type name. Rooting the whole assembly makes that work (about +2.7 MB).
+      Turn off with <Native2WebFormsSettings>false</Native2WebFormsSettings> if the app never uses settings.
+    -->
+    <Assembly Name="System.Configuration.ConfigurationManager" Dynamic="Required All" />
+
+  </Application>
+</Directives>

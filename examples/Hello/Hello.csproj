@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <!-- This single import replaces: UseWindowsForms, PublishAot, the WinForms-on-AOT switch,
+       the Microsoft.Web.WebView2 package and the WebView2Loader.dll copy. -->
+  <Import Project="..\..\build\Native2WebForms.props" />
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Native2WebForms.csproj" />
+  </ItemGroup>
+
+</Project>

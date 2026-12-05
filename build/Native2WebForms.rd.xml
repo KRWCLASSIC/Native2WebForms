@@ -1,0 +1,13 @@
+<Directives xmlns="http://schemas.microsoft.com/netfx/2013/01/metadata">
+  <Application>
+
+    <!--
+      WinForms passes these structs to CreateWindowEx as `object`, which NativeAOT marshals by reflection.
+      Without explicit marshalling data the call throws "missing structure marshalling data".
+    -->
+    <Assembly Name="System.Windows.Forms.Primitives">
+      <Type Name="Windows.Win32.UI.WindowsAndMessaging.CLIENTCREATESTRUCT" MarshalStructure="Required All" />
+    </Assembly>
+
+  </Application>
+</Directives>

@@ -1,0 +1,74 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Native2WebForms
+    ===============
+    A NativeAOT-safe replacement for BOTH the WebView2 package and (as far as NativeAOT allows) WinForms hosting.
+    Exposes the same namespaces/types as Microsoft.Web.WebView2.Core and Microsoft.Web.WebView2.WinForms,
+    so existing code compiles unchanged.
+
+    Layers
+      1. Interop   (src/Interop, generated from WebView2.idl by scripts/gen_bindings.py)
+                   [GeneratedComInterface] bindings + static WebView2 loader. No built-in COM, no reflection.
+      2. WebView2  (src/WebView2) managed API: Microsoft.Web.WebView2.Core / .WinForms mirror.
+      3. WinForms  (build/) props, targets and .rd.xml files that make System.Windows.Forms work under NativeAOT.
+
+    Consuming it (one line, anywhere in your csproj before the closing tag):
+      <Import Project="..\Native2WebForms\build\Native2WebForms.props" />
+      <ProjectReference Include="..\Native2WebForms\Native2WebForms.csproj" />
+    As a NuGet package, build/ is auto-imported and you only add the PackageReference.
+
+    That import turns on UseWindowsForms, PublishAot and the WinForms-on-AOT switch, and links the static
+    WebView2 loader into the exe (DirectPInvoke), so `dotnet publish -r win-x64` yields ONE exe.
+    The only thing outside the exe is the installed Evergreen WebView2 runtime (ships with Windows 10/11).
+
+    Regenerating the COM bindings (needs Python):
+      python scripts/gen_bindings.py <path-to>/WebView2.idl src/Interop/Generated
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Native2WebForms</RootNamespace>
+    <AssemblyName>Native2WebForms</AssemblyName>
+    <IsAotCompatible>true</IsAotCompatible>
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <NoWarn>$(NoWarn);CS1591;SYSLIB1051</NoWarn>
+
+    <!-- NuGet metadata -->
+    <PackageId>Native2WebForms</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>KRWCLASSIC</Authors>
+    <Description>NativeAOT-safe WebView2 + WinForms parity layer. Drop-in Microsoft.Web.WebView2 API, source-generated COM, statically linked loader, single-exe output.</Description>
+    <PackageTags>webview2;nativeaot;aot;winforms;com;single-file</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <RepositoryUrl>https://github.com/KRWCLASSIC/Native2WebForms</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/KRWCLASSIC/Native2WebForms</PackageProjectUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeBuildOutput>true</IncludeBuildOutput>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- examples and tests live inside this folder but are separate projects -->
+    <Compile Remove="examples\**;tests\**" />
+    <None Remove="examples\**;tests\**" />
+    <EmbeddedResource Remove="examples\**;tests\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- consumer-facing build logic: auto-imported when consumed as a package -->
+    <None Include="build\Native2WebForms.props" Pack="true" PackagePath="build\;buildTransitive\" />
+    <None Include="build\Native2WebForms.targets" Pack="true" PackagePath="build\;buildTransitive\" />
+    <None Include="build\*.rd.xml" Pack="true" PackagePath="build\;buildTransitive\" />
+    <None Include="README.md" Pack="true" PackagePath="\" />
+    <None Include="THIRD-PARTY-NOTICES.txt" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>
