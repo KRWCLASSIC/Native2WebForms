@@ -23,6 +23,23 @@
     <_N2WNativeDir>$(_N2WPkgDir)build\native\$(_N2WArch)\</_N2WNativeDir>
   </PropertyGroup>
 
+  <!-- Profile -> per-feature defaults. Done here (after the project body) so Native2WebFormsProfile set in the .csproj counts. -->
+  <PropertyGroup>
+    <_N2WFull Condition="'$(Native2WebFormsProfile)' == 'Full'">true</_N2WFull>
+    <_N2WFull Condition="'$(_N2WFull)' == ''">false</_N2WFull>
+
+    <!-- For trimmed/AOT apps the WinForms SDK switches these features OFF by default. -->
+    <_WinFormsBindingSupport Condition="'$(_WinFormsBindingSupport)' == ''">$(_N2WFull)</_WinFormsBindingSupport>
+    <_MdiWindowDialogSupport Condition="'$(_MdiWindowDialogSupport)' == ''">$(_N2WFull)</_MdiWindowDialogSupport>
+    <_WinFormsImageIndexConverterSupport Condition="'$(_WinFormsImageIndexConverterSupport)' == ''">$(_N2WFull)</_WinFormsImageIndexConverterSupport>
+    <!-- PrintPreviewDialog and designer-generated forms load their resources through ResourceManager with custom types. -->
+    <CustomResourceTypesSupport Condition="'$(CustomResourceTypesSupport)' == ''">$(_N2WFull)</CustomResourceTypesSupport>
+    <!-- Reflection metadata for designer resources / user settings (see the *.rd.xml files). -->
+    <Native2WebFormsDesignerSupport Condition="'$(Native2WebFormsDesignerSupport)' == ''">$(_N2WFull)</Native2WebFormsDesignerSupport>
+    <Native2WebFormsSettings Condition="'$(Native2WebFormsSettings)' == ''">$(_N2WFull)</Native2WebFormsSettings>
+    <Native2WebFormsDataGridView Condition="'$(Native2WebFormsDataGridView)' == ''">$(_N2WFull)</Native2WebFormsDataGridView>
+  </PropertyGroup>
+
   <ItemGroup>
     <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.rd.xml" />
     <RdXmlFile Include="$(Native2WebFormsRoot)build\Native2WebForms.settings.rd.xml" Condition="'$(Native2WebFormsSettings)' == 'true'" />

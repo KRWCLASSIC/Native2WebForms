@@ -1,4 +1,4 @@
-# Native2WebForms `0.1.0`
+# Native2WebForms `0.1.1`
 
 WebView2 and WinForms for NativeAOT. Write a normal WinForms app, publish a single exe.
 
@@ -25,7 +25,7 @@ Or as a NuGet package. Here `PublishAot` has to be in your own `.csproj`, becaus
 </PropertyGroup>
 
 <ItemGroup>
-  <PackageReference Include="Native2WebForms" Version="0.1.0" />
+  <PackageReference Include="Native2WebForms" Version="0.1.1" />
 </ItemGroup>
 ```
 
