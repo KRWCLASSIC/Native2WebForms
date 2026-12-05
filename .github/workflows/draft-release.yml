@@ -12,6 +12,16 @@ on:
         required: false
         default: false
         type: boolean
+      skip_examples:
+        description: 'Skip building the examples (Hello, Playground). The package itself is always built and checked.'
+        required: false
+        default: true
+        type: boolean
+      skip_tests:
+        description: 'Skip building and running the Conformance tests'
+        required: false
+        default: true
+        type: boolean
 
 permissions:
   contents: write
@@ -61,7 +71,11 @@ jobs:
       # Same checks as every pull request, with the release version stamped into the package.
       - name: Build, pack & smoke test
         shell: pwsh
-        run: ./scripts/ci-smoke.ps1 -Version '${{ steps.vars.outputs.version }}' -RunConformance -SoftFail
+        run: |
+          $flags = @('-Version', '${{ steps.vars.outputs.version }}', '-RunConformance', '-SoftFail')
+          if ('${{ inputs.skip_examples }}' -eq 'true') { $flags += '-SkipExamples' }
+          if ('${{ inputs.skip_tests }}' -eq 'true') { $flags += '-SkipTests' }
+          ./scripts/ci-smoke.ps1 @flags
 
       - name: Collect release assets & SHA-256 checksums
         shell: pwsh

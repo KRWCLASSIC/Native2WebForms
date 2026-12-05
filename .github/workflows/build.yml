@@ -3,6 +3,17 @@ name: Build & Test
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      skip_examples:
+        description: 'Skip building the examples (Hello, Playground)'
+        required: false
+        default: false
+        type: boolean
+      skip_tests:
+        description: 'Skip building and running the Conformance tests'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -26,7 +37,11 @@ jobs:
       # run on a GitHub runner, so a runner quirk should not block pull requests. Make it strict by removing -SoftFail.
       - name: Build, pack & smoke test
         shell: pwsh
-        run: ./scripts/ci-smoke.ps1 -RunConformance -SoftFail
+        run: |
+          $flags = @('-RunConformance', '-SoftFail')
+          if ('${{ inputs.skip_examples }}' -eq 'true') { $flags += '-SkipExamples' }
+          if ('${{ inputs.skip_tests }}' -eq 'true') { $flags += '-SkipTests' }
+          ./scripts/ci-smoke.ps1 @flags
 
       - name: Upload NuGet package
         uses: actions/upload-artifact@v4

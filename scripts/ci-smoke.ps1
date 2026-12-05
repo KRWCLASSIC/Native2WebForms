@@ -13,7 +13,11 @@ param(
     [switch]$RunConformance,
     [switch]$Launch,
     # CI: a failing -Launch or -RunConformance becomes a warning annotation instead of failing the run
-    [switch]$SoftFail
+    [switch]$SoftFail,
+    # skip publishing examples/Hello and examples/Playground (the package and the blank consumer app are still built)
+    [switch]$SkipExamples,
+    # skip publishing tests/Conformance, and so also running it
+    [switch]$SkipTests
 )
 
 $ErrorActionPreference = 'Stop'
@@ -48,7 +52,12 @@ function Assert-SingleExe($folder, $exeName) {
 
 # ---- 1. the repo's own projects ----
 Step 'publish examples and tests (NativeAOT)'
-foreach ($rel in 'examples/Hello', 'examples/Playground', 'tests/Conformance') {
+$toPublish = @()
+if (-not $SkipExamples) { $toPublish += 'examples/Hello', 'examples/Playground' }
+if (-not $SkipTests) { $toPublish += 'tests/Conformance' }
+if ($toPublish.Count -eq 0) { Write-Host '  skipped (-SkipExamples and -SkipTests): only the package is built' }
+if ($RunConformance -and $SkipTests) { Write-Host '  note: -RunConformance is ignored because -SkipTests was given' }
+foreach ($rel in $toPublish) {
     $name = Split-Path $rel -Leaf
     Run "publish $rel" { dotnet publish (Join-Path $root $rel) -c Release "-p:Version=$Version" --nologo -clp:ErrorsOnly }
     Assert-SingleExe (Join-Path $temp "artifacts\publish\$name\release_win-x64") "$name.exe"
@@ -135,7 +144,7 @@ if ($Launch) {
 }
 
 # ---- 4. the Conformance suite ----
-if ($RunConformance) {
+if ($RunConformance -and -not $SkipTests) {
     Step 'Conformance suite'
     $exe = Join-Path $temp 'artifacts\publish\Conformance\release_win-x64\Conformance.exe'
     $out = Join-Path $temp 'conformance.txt'
